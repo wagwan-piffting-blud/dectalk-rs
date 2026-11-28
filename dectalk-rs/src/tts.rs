@@ -120,3 +120,21 @@ impl Drop for Tts {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::Tts;
+
+    static MAIN: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/dict/dtalk_nws_us.dic"));
+    static USER: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/dict/USER_NWS_US.DIC"));
+
+    // FUN_1c0106d0 copies a dot-terminated word into a 0x100-byte buffer; the DLL crashes from 257 bytes on.
+    #[test]
+    fn overlong_dotted_word() {
+        let mut text = b"ab".repeat(128);
+        text.push(b'.');
+        let mut tts = Tts::new(MAIN, Some(USER), 11025);
+        tts.speak(&text);
+        assert!(!tts.take_pcm().is_empty());
+    }
+}

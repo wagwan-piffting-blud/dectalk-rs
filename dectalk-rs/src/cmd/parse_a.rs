@@ -63,7 +63,9 @@ pub fn f_1c0106d0(m: &mut Mem, p1: u32, p2: u32, p3: u32) -> u32 {
     let mut stripped: u16 = 0;
     if p3 == 1 {
         let len = sx16(strlen(m, word));
-        if m.r8(word.wrapping_add(len).wrapping_sub(1)) == b'.' {
+        // buf is char[0x100], copied into unchecked: from 0x101 bytes on the original overruns it
+        // and crashes. No dictionary entry is that long, so the stripped lookup is skipped.
+        if m.r8(word.wrapping_add(len).wrapping_sub(1)) == b'.' && len <= 0x100 {
             let n = len.wrapping_sub(1);
             fwd_copy(m, buf, word, n);
             stripped = 1;

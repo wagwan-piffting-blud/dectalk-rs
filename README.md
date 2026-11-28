@@ -67,7 +67,7 @@ cargo build --release --bin dectalk
 
 ### All targets
 
-`build_targets.ps1` builds all eight targets from a Windows machine with **no cross toolchain**: the Linux targets are linked by Rust's own bundled `rust-lld`, and macOS is handed to a Mac over ssh (below). Missing `rustup` targets are added automatically. Results land in `dist/`.
+`build_targets.ps1` builds all eight targets from a Windows machine with **no cross toolchain**: the Linux targets are linked by Rust's own bundled `rust-lld`, and macOS is handed to a Mac over ssh (below). Missing `rustup` targets are added automatically. Results land in `dist/`. `build_targets.ps1` and `build_macos.sh` hold only what is dectalk's own; the steps every engine shares come from `../ttsbuild/`, which has to sit beside this checkout.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File build_targets.ps1                    # all eight
