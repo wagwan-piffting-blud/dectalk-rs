@@ -1,10 +1,10 @@
 #!/bin/sh
 # Build dectalk for macOS as ONE universal binary (Apple silicon + Intel), sign
 # it with the Developer ID and notarize it. The steps are shared by every
-# engine and live in ../ttsbuild/build_macos.common.sh, which explains
+# engine and live in ttsbuild/build_macos.common.sh, which explains
 # them; this file holds what is dectalk's own: its signing identity, notary
 # key and checks.
-# Runs on a Mac; build_targets.ps1 drives it over ssh from Windows.
+# Runs on a Mac; build_targets.ps1 drives it over ssh from Linux.
 #
 #     sh build_macos.sh                build, sign, check both slices, notarize
 #     sh build_macos.sh --no-check     skip the slice check
@@ -62,4 +62,4 @@ app_check() {
 # ---- end per-app -------------------------------------------------------------
 
 ROOT=$(cd "$(dirname "$0")" && pwd -P)
-. "$ROOT/../ttsbuild/build_macos.common.sh"
+. "$ROOT/ttsbuild/build_macos.common.sh"

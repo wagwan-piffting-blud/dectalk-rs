@@ -1,18 +1,16 @@
 # Build dectalk for every shipping target and collect the results into dist/.
 # The steps are shared by every engine and live in
-# ..\ttsbuild\build_targets.common.ps1, which explains each option.
+# ttsbuild/build_targets.common.ps1 (a submodule), which explains each option.
 #
-#     powershell -ExecutionPolicy Bypass -File build_targets.ps1
-#     powershell -ExecutionPolicy Bypass -File build_targets.ps1 -Only linux-arm64
-#     powershell -ExecutionPolicy Bypass -File build_targets.ps1 -NoMac
-#     powershell -ExecutionPolicy Bypass -File build_targets.ps1 -Dist D:\drop
-#     powershell -ExecutionPolicy Bypass -File build_targets.ps1 -Check
-#     powershell -ExecutionPolicy Bypass -File build_targets.ps1 -NoBuild -Check   check dist/ as it is
+#     pwsh -File build_targets.ps1
+#     pwsh -File build_targets.ps1 -Only linux-arm64
+#     pwsh -File build_targets.ps1 -NoMac
+#     pwsh -File build_targets.ps1 -Dist /mnt/d/drop
+#     pwsh -File build_targets.ps1 -Check
+#     pwsh -File build_targets.ps1 -NoBuild -Check   check dist/ as it is
 #
 # -Only takes macos-universal, windows-amd64, windows-x86, linux-amd64,
 # linux-x86, linux-arm64, linux-armv7 or linux-armv6.
-#
-# Run it from PowerShell, not cmd.
 
 param(
     [string]$Only = "",
@@ -37,7 +35,7 @@ $Root = $PSScriptRoot
 $Bin = "dectalk"
 $CrateDir = "dectalk-rs"
 $Select = @("--bin", "dectalk")
-if (-not $MacPath) { $MacPath = "/Volumes/LocalUser/Documents/dect" }
+if (-not $MacPath) { $MacPath = "/Users/wags/mnt/wags-desktop-documents/dect" }
 $Flags = @{ all = @(); windows = @(); linux = @() }
 
 function Invoke-AppPre { }
@@ -46,7 +44,7 @@ function Get-AppArtifact($x, [string]$p) { return $p }
 
 # Every run renders each phrase (or only those listed in p). {in} and {out}
 # are the phrase and output files; any other {key} is $CheckPaths[key], a
-# Windows path that is converted for WSL and the Mac. Phrases are written as
+# local path that is converted for Wine and the Mac. Phrases are written as
 # raw ASCII bytes, because a BOM would be spoken.
 $CheckPhrases = @(
     "The National Weather Service in Norman has issued a severe thunderstorm warning for Cleveland County until 5:45 PM CDT.",
@@ -62,4 +60,4 @@ $CheckRuns = @(
 
 # ---- end per-app -------------------------------------------------------------
 
-. (Join-Path $PSScriptRoot "..\ttsbuild\build_targets.common.ps1")
+. (Join-Path $PSScriptRoot "ttsbuild/build_targets.common.ps1")
