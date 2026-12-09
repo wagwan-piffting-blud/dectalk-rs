@@ -47,32 +47,11 @@ fn find(name: &str, first: Option<&Path>) -> Option<PathBuf> {
 }
 
 fn write_wav(path: &Path, pcm: &[i16], fmt: Format) -> io::Result<()> {
-    let (rate, tag, bytes) = match fmt {
-        Format::Pcm11k => (11025u32, 1u16, 2u16),
-        Format::Pcm8k => (8000, 1, 2),
-        Format::Ulaw8k => (8000, 7, 1),
+    let out = match fmt {
+        Format::Pcm11k => dectalk_rs::wav::pcm16(pcm, 11025),
+        Format::Pcm8k => dectalk_rs::wav::pcm16(pcm, 8000),
+        Format::Ulaw8k => dectalk_rs::wav::mulaw(pcm, 8000),
     };
-    let data_len = pcm.len() as u32 * bytes as u32;
-    let mut out = Vec::with_capacity(44 + data_len as usize);
-    out.extend_from_slice(b"RIFF");
-    out.extend_from_slice(&(36 + data_len).to_le_bytes());
-    out.extend_from_slice(b"WAVEfmt ");
-    out.extend_from_slice(&16u32.to_le_bytes());
-    out.extend_from_slice(&tag.to_le_bytes());
-    out.extend_from_slice(&1u16.to_le_bytes());
-    out.extend_from_slice(&rate.to_le_bytes());
-    out.extend_from_slice(&(rate * bytes as u32).to_le_bytes());
-    out.extend_from_slice(&bytes.to_le_bytes());
-    out.extend_from_slice(&(bytes * 8).to_le_bytes());
-    out.extend_from_slice(b"data");
-    out.extend_from_slice(&data_len.to_le_bytes());
-    if fmt == Format::Ulaw8k {
-        out.extend(dectalk_rs::ulaw::encode_all(pcm));
-    } else {
-        for s in pcm {
-            out.extend_from_slice(&s.to_le_bytes());
-        }
-    }
     fs::File::create(path)?.write_all(&out)
 }
 

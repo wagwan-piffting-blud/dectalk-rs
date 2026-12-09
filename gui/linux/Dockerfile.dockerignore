@@ -1,0 +1,9 @@
+# The context is the repo root, which also holds the oracle captures and the
+# original engine; send only the crate and the GUI.
+*
+!dectalk-rs
+!gui
+dectalk-rs/target
+gui/target
+gui/dist
+gui/gen

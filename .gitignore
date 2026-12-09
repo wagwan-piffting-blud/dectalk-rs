@@ -6,6 +6,6 @@ dist/
 
 # Local only: the original engine, its oracle captures and the RE tooling.
 # None of it is needed to build.
-dectalk_engine/
-oracle/
-tools/
+/dectalk_engine/
+/oracle/
+/tools/

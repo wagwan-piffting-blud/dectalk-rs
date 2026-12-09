@@ -41,6 +41,26 @@ dectalk --8k -o phone.wav "Telephone quality, 8 kHz mu-law."
 
 A dictionary on disk takes precedence over the built-in copy: `-d`, then `$DECTALK_DIC`, then `dtalk_nws_us.dic` next to the executable, in `<exe>/../share/dectalk`, in the current directory, or (on Unix) in `/usr/local/share/dectalk` and `/usr/share/dectalk`. `USER_NWS_US.DIC` is searched beside the main dictionary first, then in the same places. The original always loads the user dictionary, so output only matches it when one is loaded; `--no-user` is there for experiments.
 
+## The GUI
+
+`gui/` is a desktop app, DECTalk (Tauri, with the same engine inside; its output is byte-identical to the CLI's for the same text):
+
+- a text box, Speak / Pause / Stop, and Save to File as 16-bit, µ-law, 8-bit or A-law WAV, µ-law AU, or raw PCM / µ-law / A-law. At 8 kHz, µ-law WAV is the original's telephone format byte for byte;
+- a picker for the nine voices and both sample rates, and sliders for rate, pitch (`[:dv ap]`) and pitch range (`[:dv pr]`). Pitch and range follow the voice's own values until moved, and settings left at the engine's defaults add no commands at all;
+- menus that insert inline commands at the caret or around the selection: voice, rate, silences, spelling / math / European numbers, alternate and name pronunciations, punctuation, tones and DTMF dialing;
+- a **Phoneme Builder** for `[:phoneme on] [...]`: click DECtalk phonemes (each with an example word the engine itself transcribes that way), see a respelling, preview, insert, or edit a bracket in place.
+
+Before speaking it warns about any command or phoneme bracket the engine would not carry out as written, since the engine says "command error" aloud in its place. Both checks follow the DLL's own command and keyword tables and were held to the engine on tens of thousands of random inputs: they agree with it on every one.
+
+| Platform | Installers |
+|---|---|
+| Windows 10/11 x64 | NSIS setup `.exe`, `.msi` |
+| macOS 11+ (universal) | `.dmg`, signed and notarized |
+| Linux x64, glibc 2.35+ (Ubuntu 22.04+, Debian 12+) | `.deb`, `.AppImage` |
+| Linux arm64 (Raspberry Pi 4/5, 64-bit OS) | `.deb`, `.AppImage` |
+
+Every render runs in a child process (the app's own executable started with `--render`), so an engine failure cannot take the window, or the text in it, down with it. `gui/build_targets.ps1` builds the installers, each where its webview lives (see its header); CI builds them on every push through ttsbuild.
+
 ## Platforms
 
 ```text
@@ -117,7 +137,9 @@ dectalk-rs/src/ph/              allophones, duration, intonation, F0, speaker de
 dectalk-rs/src/vtm/             vocal tract model and tone generator
 dectalk-rs/src/tables/          the DLL's data tables as named Rust statics
 dectalk-rs/src/ulaw.rs          8 kHz mu-law encoder
+dectalk-rs/src/wav.rs           WAV files laid out as the DLL writes them
 dectalk-rs/dict/                the NWS_US main and user dictionaries
+gui/                            the desktop app (Tauri): src/ the Rust side, ui/ the page
 ```
 
 The other binaries in `src/bin/` (`tts_chain`, `cmd_replay`, `lts_replay`, `ph_replay`, `vtm_replay`, ...) are the verification tools. They are built only with `--features oracle` and diff each stage against captures taken from the original DLL; those captures, the capture harness and the DLL itself are not part of this repository.

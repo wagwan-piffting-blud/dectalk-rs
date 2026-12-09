@@ -26,6 +26,14 @@ const VOICES_11K: [u32; 9] = [
     0x1c06_a4a8, 0x1c06_a4ec, 0x1c06_a530, 0x1c06_a574, 0x1c06_a6c8, 0x1c06_a5b8, 0x1c06_a5fc, 0x1c06_a640, 0x1c06_a684,
 ];
 
+/// `[:dv]` parameter `idx` (its keyword's position after `save`: 0 sx, 3 ap, 4 pr, ...) of each
+/// built-in voice, as FUN_1c0204b0 loads it at `rate`; in voice-number order.
+pub fn builtin_voice_params(rate: u32, idx: u32) -> [i32; 9] {
+    let m = Mem::new();
+    let tables = if rate < 0x223b { &VOICES_8K } else { &VOICES_11K };
+    tables.map(|t| m.s(t + idx * 2))
+}
+
 pub struct Engine {
     pub m: Mem,
     pub ctx: u32,

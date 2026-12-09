@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>DECTalk</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav id="markup" aria-label="Inline commands">
+        <div class="menu" data-title="Voice"></div>
+        <div class="menu" data-title="Rate"></div>
+        <div class="menu" data-title="Pause"></div>
+        <div class="menu" data-title="Say As"></div>
+        <div class="menu" data-title="Punctuation"></div>
+        <div class="menu" data-title="Tone"></div>
+        <div class="menu" data-title="Phoneme"></div>
+    </nav>
+
+    <textarea id="text" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"
+              aria-label="Text to speak"
+              placeholder="Type or paste text. Inline commands ([:nh], [:rate 250], [:tone 440,500] …) act; the menus above insert them at the caret or around the selection."></textarea>
+
+    <section id="controls">
+        <div class="row">
+            <label for="voice">Voice</label>
+            <select id="voice"></select>
+            <span class="grow"></span>
+            <label for="rate" class="inline">Sample rate</label>
+            <select id="rate"></select>
+        </div>
+        <div class="row">
+            <label for="wpm">Rate</label>
+            <input type="range" id="wpm" step="1">
+            <input type="number" id="wpmN" step="1" aria-label="Rate value">
+            <span class="unit">wpm</span>
+            <span class="note"></span>
+        </div>
+        <div class="row">
+            <label for="pitch">Pitch</label>
+            <input type="range" id="pitch" step="1">
+            <input type="number" id="pitchN" step="1" aria-label="Pitch value">
+            <span class="unit">Hz</span>
+            <span class="note" id="pitchNote"></span>
+        </div>
+        <div class="row">
+            <label for="range">Pitch range</label>
+            <input type="range" id="range" step="1">
+            <input type="number" id="rangeN" step="1" aria-label="Pitch range value">
+            <span class="unit">%</span>
+            <span class="note" id="rangeNote"></span>
+        </div>
+    </section>
+
+    <footer>
+        <div class="bar">
+            <button type="button" id="phonemesBtn">Phonemes…</button>
+            <button type="button" id="defaultsBtn">Defaults</button>
+            <span class="grow"></span>
+            <span id="spinner" hidden></span>
+            <select id="format" aria-label="File format" title="Format for Save to File"></select>
+            <button type="button" id="saveBtn" title="Ctrl/⌘ S">Save to File…</button>
+            <button type="button" id="stopBtn" title="Ctrl/⌘ .">Stop</button>
+            <button type="button" id="speakBtn" class="primary" title="Ctrl/⌘ Enter">Speak</button>
+        </div>
+        <div id="status" role="status" aria-live="polite"></div>
+    </footer>
+
+    <dialog id="builder" aria-labelledby="builderCaption">
+        <form method="dialog">
+            <p class="caption" id="builderCaption">Pronunciation — DECtalk phonemes, written together; a stress mark goes before its vowel</p>
+            <input type="text" id="phField" spellcheck="false" autocomplete="off" placeholder="e.g. hx'ehlow"
+                   aria-label="Phonemes">
+            <p id="readsAs"> </p>
+            <p id="phStatus"> </p>
+            <div class="stressRow">
+                <span>Next vowel:</span>
+                <div class="segmented" role="radiogroup" aria-label="Stress for the next vowel">
+                    <label><input type="radio" name="stress" value=""> Unstressed</label>
+                    <label><input type="radio" name="stress" value="'" checked> Primary '</label>
+                    <label><input type="radio" name="stress" value="`"> Secondary `</label>
+                    <label><input type="radio" name="stress" value="&quot;"> Emphatic "</label>
+                </div>
+                <span class="grow"></span>
+                <button type="button" id="breakItem" title="A word break: a space after the last vowel">Word break</button>
+            </div>
+            <p class="caption">Vowels</p>
+            <div class="grid" data-kind="v"></div>
+            <p class="caption">Consonants</p>
+            <div class="grid" data-kind="c"></div>
+            <p class="caption">Never stressed: reduced vowels and syllabic consonants</p>
+            <div class="grid" data-kind="rs"></div>
+            <details id="moreCodes">
+                <summary class="caption">More codes: ones the engine chooses itself (forced here), and others it reads</summary>
+                <div class="grid" data-kind="eo"></div>
+            </details>
+            <div class="bar">
+                <span class="silence">
+                    <button type="button" id="silenceItem" title="A silence: the pause phoneme with a length">Silence</button>
+                    <input type="number" id="silenceMs" min="1" max="9999" step="50" value="300" aria-label="Silence in milliseconds">
+                    <span class="unit">ms</span>
+                </span>
+                <button type="button" id="phRemove">Remove Last</button>
+                <button type="button" id="phClear">Clear</button>
+                <button type="button" id="phPreview">▶ Preview</button>
+                <span class="grow"></span>
+                <button type="button" id="phCancel">Cancel</button>
+                <button type="button" id="phCommit" class="primary">Insert</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog id="confirm" aria-labelledby="confirmTitle">
+        <form method="dialog">
+            <h2 id="confirmTitle"></h2>
+            <p id="confirmBody"></p>
+            <div class="bar">
+                <span class="grow"></span>
+                <button value="cancel">Cancel</button>
+                <button value="ok" id="confirmOk" class="primary"></button>
+            </div>
+        </form>
+    </dialog>
+
+    <script src="phonemes.js"></script>
+    <script src="commands.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
