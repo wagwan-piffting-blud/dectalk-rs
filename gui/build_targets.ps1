@@ -13,17 +13,21 @@
 # own webview (WebView2, webkitgtk, WKWebView). So each target builds where
 # that webview lives:
 #
-#   windows-amd64    a Windows host, cargo tauri build     NSIS setup .exe + .msi
+#   windows-amd64    a Windows host, cargo tauri build     NSIS setup .exe + .msi + portable .exe
+#   windows-x86      a Windows host, cargo tauri build     NSIS setup .exe + .msi + portable .exe
 #   linux-amd64      this host's Docker, linux/Dockerfile  .deb + .AppImage
 #   linux-arm64      the Pi 5's Docker over ssh://         .deb + .AppImage
 #   macos-universal  the Mac over ssh, build_macos.sh      signed, notarized .dmg
 #
-# windows-amd64 is skipped anywhere but Windows (WiX, for the .msi, runs only
-# there); CI builds it on a Windows runner (ttsbuild's engine.yml), as it
-# builds each of the others on a runner of its own.
+# The Windows targets are skipped anywhere but Windows (WiX, for the .msi,
+# runs only there); CI builds them on a Windows runner (ttsbuild's
+# engine.yml), as it builds each of the others on a runner of its own. The
+# portable .exe is the app itself, DECTalk_<version>_<arch>-portable.exe: it
+# needs nothing beside it but WebView2, which Windows 10 and 11 have.
 #
-# The Linux builds send dectalk-rs and gui as context (Dockerfile.dockerignore
-# keeps the oracle captures and the original engine out) and bring the bundles
+# The Linux builds send dectalk-rs, gui and ttsbuild/ttsvoice/speechd as
+# context (Dockerfile.dockerignore keeps the oracle captures and the original
+# engine out) and bring the bundles
 # back with --output, so nothing has to be synced to the Pi. The Mac sees this
 # folder over NFS and writes its .dmg straight into gui/dist; it asks for the
 # login keychain password (codesign needs it unlocked).
@@ -47,7 +51,8 @@ $distFull = (Resolve-Path $Dist).Path
 $onArm64 = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq "Arm64"
 
 $targets = @(
-    @{ n = "windows-amd64";   note = "Windows 10/11 x64 (WebView2)" },
+    @{ n = "windows-amd64";   note = "Windows 10/11 x64 (WebView2)"; t = "x86_64-pc-windows-msvc"; arch = "x64" },
+    @{ n = "windows-x86";     note = "Windows 10/11 32-bit, or x64 (WebView2)"; t = "i686-pc-windows-msvc"; arch = "x86" },
     @{ n = "linux-amd64";     note = "64-bit Linux PC, glibc 2.35+" },
     @{ n = "linux-arm64";     note = "Raspberry Pi 4/5, 64-bit OS, glibc 2.35+" },
     @{ n = "macos-universal"; note = "Apple silicon + Intel, macOS 11+" }
@@ -77,7 +82,8 @@ function Build-Linux($arch, $dockerHost) {
     & docker @argv
     if ($LASTEXITCODE -ne 0) { throw "docker build for linux/$arch failed" }
     Collect (Get-ChildItem $tmp -File)
-    Remove-Item $tmp -Recurse -Force
+    # with -NoDist the bundles stay where Collect lists them
+    if (-not $NoDist) { Remove-Item $tmp -Recurse -Force }
 }
 
 $built = @()
@@ -89,33 +95,54 @@ foreach ($x in $targets) {
     Write-Host "($($x.note))" -ForegroundColor DarkGray
 
     switch ($x.n) {
-        "windows-amd64" {
+        { $_ -in "windows-amd64", "windows-x86" } {
             if (-not $IsWindows) {
-                if ($Only) { throw "windows-amd64 builds only on Windows; CI's Windows runner builds it" }
+                if ($Only) { throw "$($x.n) builds only on Windows; CI's Windows runner builds it" }
                 Write-Host "  skipped: builds only on Windows; CI's Windows runner builds it" -ForegroundColor Yellow
                 continue
             }
-            $bundle = Join-Path $gui "target/release/bundle"
+            if ((& rustup target list --installed) -notcontains $x.t) {
+                & rustup target add $x.t
+                if ($LASTEXITCODE -ne 0) { throw "rustup target add $($x.t) failed" }
+            }
+            $release = Join-Path $gui "target/$($x.t)/release"
+            $bundle = Join-Path $release "bundle"
             # stale installers of an older version must not be collected
             if (Test-Path $bundle) { Remove-Item $bundle -Recurse -Force }
+            # The SAPI 5 voices: tauri.windows.conf.json ships this folder as
+            # <install dir>\sapi\ and registers it. An x64 install serves
+            # 32-bit programs too, through the x86 DLL and the x64 app.
+            $sapiArch = if ($x.arch -eq "x64") { @("x64", "x86") } else { @("x86") }
+            & (Join-Path $root "ttsbuild/ttsvoice/sapi/build.ps1") -Out (Join-Path $gui "target/ttsvoice-sapi") `
+                -Helper "dectalk-gui.exe" -Arch $sapiArch -TargetDir (Join-Path $gui "target/ttsvoice-sapi-build")
             Push-Location $gui
             try {
-                & cargo tauri build --bundles nsis,msi
-                if ($LASTEXITCODE -ne 0) { throw "windows-amd64 failed" }
+                & cargo tauri build --target $x.t --bundles nsis,msi
+                if ($LASTEXITCODE -ne 0) { throw "$($x.n) failed" }
                 # the renderer is the same executable started with --render
-                $exe = Join-Path $gui "target/release/dectalk-gui.exe"
+                $exe = Join-Path $release "dectalk-gui.exe"
                 $wav = Join-Path ([System.IO.Path]::GetTempPath()) "dectalk-gui-check.raw"
                 $p = Start-Process $exe -ArgumentList "--render", "11025" -NoNewWindow -Wait -PassThru `
                     -RedirectStandardInput (Join-Path $gui "tools/check.txt") -RedirectStandardOutput $wav
                 $n = (Get-Item $wav).Length
-                Remove-Item $wav
-                if ($p.ExitCode -ne 0 -or $n -lt 10000) { throw "windows-amd64: the built app does not render ($n bytes)" }
+                if ($p.ExitCode -ne 0 -or $n -lt 10000) { throw "$($x.n): the built app does not render ($n bytes)" }
                 Write-Host "  the renderer made $n bytes" -ForegroundColor DarkGray
+                # and so is a system voice's helper
+                $p = Start-Process $exe -ArgumentList "--ttsvoice", "voices" -NoNewWindow -Wait -PassThru `
+                    -RedirectStandardOutput $wav
+                $doc = Get-Content $wav -Raw | ConvertFrom-Json
+                Remove-Item $wav
+                if ($p.ExitCode -ne 0 -or $doc.voices.Count -lt 1) { throw "$($x.n): --ttsvoice voices does not answer" }
+                Write-Host "  --ttsvoice voices lists $($doc.voices.Count) voices" -ForegroundColor DarkGray
             } finally {
                 Pop-Location
             }
+            $conf = Get-Content (Join-Path $gui "tauri.conf.json") -Raw | ConvertFrom-Json
+            $portable = Join-Path $bundle "$($conf.productName)_$($conf.version)_$($x.arch)-portable.exe"
+            Copy-Item $exe $portable -Force
             $files = @(Get-ChildItem (Join-Path $bundle "nsis") -Filter "*.exe") +
-                     @(Get-ChildItem (Join-Path $bundle "msi") -Filter "*.msi")
+                     @(Get-ChildItem (Join-Path $bundle "msi") -Filter "*.msi") +
+                     @(Get-Item $portable)
             Collect $files
         }
         "linux-amd64" {

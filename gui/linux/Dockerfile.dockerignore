@@ -1,8 +1,10 @@
 # The context is the repo root, which also holds the oracle captures and the
-# original engine; send only the crate and the GUI.
+# original engine; send only the crate, the GUI and the speech-dispatcher
+# front end the .deb ships (tauri.linux.conf.json).
 *
 !dectalk-rs
 !gui
+!ttsbuild/ttsvoice/speechd
 dectalk-rs/target
 gui/target
 gui/dist

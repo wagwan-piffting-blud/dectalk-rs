@@ -1,17 +1,23 @@
 #!/bin/bash
 # Build DECTalk.app and DECTalk.dmg for macOS as one universal bundle (Apple
 # silicon + Intel), signed with the Developer ID certificate pinned in
-# tauri.conf.json and notarized with the App Store Connect API key.
+# tauri.conf.json and notarized with the App Store Connect API key. The app
+# carries the system speech extension (ttsbuild/ttsvoice/macos): its nine
+# voices become macOS voices, once the app is notarized.
 #
 #     ./build_macos.sh
 #     NOTARY_ISSUER= ./build_macos.sh      # sign only
 #     NO_SIGN=1 ./build_macos.sh           # ad-hoc signed, not notarized (CI's pull requests)
+#     DIST_DIR=/tmp/out ./build_macos.sh   # the .dmg somewhere other than dist/
 #
 # Run on the Mac, from this folder. Over SSH the login keychain is locked and
 # codesign fails with errSecInternalComponent; run `security unlock-keychain`
 # first (build_targets.ps1 does). The .dmg lands in dist/.
 
 set -euo pipefail
+
+here=$(cd "$(dirname "$0")" && pwd -P)
+dist="${DIST_DIR:-dist}"
 
 NOTARY_KEY="${NOTARY_KEY:-$HOME/Desktop/AuthKey_KK9ML276BX.p8}"
 NOTARY_KEY_ID="${NOTARY_KEY_ID:-KK9ML276BX}"
@@ -30,25 +36,39 @@ done
 cargo tauri --version >/dev/null 2>&1 || cargo install tauri-cli --version "^2" --locked
 
 # Ad-hoc signing needs no identity, so a build without the Developer ID works
-# too; nothing ad-hoc signed can be notarized.
+# too; nothing ad-hoc signed can be notarized, and macOS lists the speech
+# extension's voices only from a notarized app.
+sign=$SIGN_ID
 if [ -n "${NO_SIGN:-}" ]; then
     export APPLE_SIGNING_IDENTITY=-
+    sign=-
     NOTARY_ISSUER=
 fi
 
-# tauri notarizes and staples the .app itself when these are set
-if [ -n "$NOTARY_ISSUER" ]; then
-    export APPLE_API_KEY="$NOTARY_KEY_ID"
-    export APPLE_API_ISSUER="$NOTARY_ISSUER"
-    export APPLE_API_KEY_PATH="$NOTARY_KEY"
-fi
-
+# No APPLE_API_* for tauri: it would notarize the app before the extension
+# goes in, which breaks the seal; the app is notarized below instead.
+unset APPLE_API_KEY APPLE_API_ISSUER APPLE_API_KEY_PATH
 bundle="$CARGO_TARGET_DIR/universal-apple-darwin/release/bundle"
 rm -rf "$bundle"
 cargo tauri build --target universal-apple-darwin --bundles app
 
+# The extension runs a copy of the app's own binary as its engine; the
+# voices are built in, so it reads no folders.
 app="$bundle/macos/DECTalk.app"
+bash "$here/../ttsbuild/ttsvoice/macos/build_appex.sh" --app "$app" \
+    --helper "$app/Contents/MacOS/dectalk-gui" \
+    --bundle-id io.github.wagwan-piffting-blud.dectalk --product DECTalk \
+    --sign "$sign" --resign-app
 codesign --verify --deep --strict --verbose=2 "$app"
+
+if [ -n "$NOTARY_ISSUER" ]; then
+    zip="$bundle/DECTalk-notarize.zip"
+    ditto -c -k --keepParent "$app" "$zip"
+    xcrun notarytool submit "$zip" --wait \
+        --key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER"
+    xcrun stapler staple "$app"
+    rm -f "$zip"
+fi
 if [ -z "${NO_SIGN:-}" ]; then
     codesign -dvv "$app" 2>&1 | grep -E "Authority=Developer ID Application|Timestamp"
 fi
@@ -98,6 +118,6 @@ else
     state="not notarized"
 fi
 
-mkdir -p dist
-cp "$dmg" dist/
-echo "dist/$(basename "$dmg"): $state"
+mkdir -p "$dist"
+cp "$dmg" "$dist/"
+echo "$dist/$(basename "$dmg"): $state"

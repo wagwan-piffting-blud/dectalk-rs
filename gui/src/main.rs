@@ -6,6 +6,9 @@
 //! per render is what the `dectalk` CLI does too, so the samples are the ones
 //! it writes for the same text; and an engine panic, or a render too large to
 //! hold, ends the child instead of the window and the text in it.
+//!
+//! Started with `--ttsvoice`, it is a system voice's helper
+//! (dectalk_rs::ttsvoice) and opens no window.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -15,37 +18,15 @@ use std::sync::{Arc, Mutex};
 
 use dectalk_rs::ph::engine::builtin_voice_params;
 use dectalk_rs::tts::Tts;
+use dectalk_rs::voices::{AP, MAIN_DIC, PR, USER_DIC, VOICES, WPM};
 use serde::{Deserialize, Serialize};
 use tauri::ipc::Response;
 use tauri::{Manager, State};
 
 mod formats;
 
-static MAIN_DIC: &[u8] = include_bytes!("../../dectalk-rs/dict/dtalk_nws_us.dic");
-static USER_DIC: &[u8] = include_bytes!("../../dectalk-rs/dict/USER_NWS_US.DIC");
-
 /// The two rates the engine renders; the first is its default.
 const RATES: [u32; 2] = [11025, 8000];
-
-/// The built-in voices in voice-number order (FUN_1c0204b0's tables and the
-/// [:name] keywords), with the command that selects each.
-const VOICES: [(&str, &str); 9] = [
-    ("Paul", "np"),
-    ("Betty", "nb"),
-    ("Harry", "nh"),
-    ("Frank", "nf"),
-    ("Dennis", "nd"),
-    ("Kit", "nk"),
-    ("Ursula", "nu"),
-    ("Rita", "nr"),
-    ("Wendy", "nw"),
-];
-
-/// [:rate]: the engine clamps to 75..600 and starts at 180.
-const WPM: (i32, i32, i32) = (75, 600, 180);
-/// [:dv ap] and [:dv pr]: their keyword positions and the DLL's clamps.
-const AP: (u32, i32, i32) = (3, 50, 350);
-const PR: (u32, i32, i32) = (4, 0, 250);
 
 #[derive(Deserialize)]
 struct Request {
@@ -94,9 +75,9 @@ fn build_info() -> Info {
     let voices = VOICES
         .iter()
         .enumerate()
-        .map(|(n, &(name, code))| Voice {
-            name,
-            code,
+        .map(|(n, v)| Voice {
+            name: v.name,
+            code: v.code,
             pitch: ap.iter().map(|v| v[n]).collect(),
             range: pr.iter().map(|v| v[n]).collect(),
         })
@@ -146,21 +127,9 @@ impl App {
     }
 }
 
-/// Typographic punctuation has an ASCII form the engine reads as intended;
-/// anything else past Latin-1 goes as "?", as the CLI sends it.
+/// Anything past Latin-1 goes as "?", as the CLI sends it.
 fn latin1(text: &str) -> Vec<u8> {
-    let mut out = Vec::with_capacity(text.len());
-    for c in text.chars() {
-        match c {
-            '\u{2018}' | '\u{2019}' | '\u{201a}' | '\u{201b}' | '\u{2032}' => out.push(b'\''),
-            '\u{201c}' | '\u{201d}' | '\u{201e}' | '\u{201f}' | '\u{2033}' => out.push(b'"'),
-            '\u{2010}'..='\u{2015}' | '\u{2212}' => out.push(b'-'),
-            '\u{2026}' => out.extend_from_slice(b"..."),
-            c if (c as u32) < 0x100 => out.push(c as u8),
-            _ => out.push(b'?'),
-        }
-    }
-    out
+    dectalk_rs::voices::latin1(text, b'?')
 }
 
 fn unencodable(text: &str) -> Vec<String> {
@@ -292,6 +261,9 @@ fn render_child(rate: &str) -> i32 {
 }
 
 fn main() {
+    if let Some(code) = dectalk_rs::ttsvoice::dispatch() {
+        std::process::exit(code);
+    }
     let args: Vec<String> = std::env::args().collect();
     if args.get(1).map(String::as_str) == Some("--render") {
         std::process::exit(render_child(args.get(2).map(String::as_str).unwrap_or("11025")));

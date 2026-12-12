@@ -10,6 +10,9 @@
 //! <exe>/../share/dectalk, in the current directory, or (on Unix) in /usr/local/share/dectalk or
 //! /usr/share/dectalk. The user dictionary (USER_NWS_US.DIC) is searched first beside the main
 //! dictionary and then in the same places.
+//!
+//! `dectalk --ttsvoice voices|speak|serve` is ttsbuild's system speech protocol
+//! (dectalk_rs::ttsvoice), which always uses the built-in dictionaries.
 
 use std::borrow::Cow;
 use std::env;
@@ -19,9 +22,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use dectalk_rs::tts::Tts;
-
-static BUILTIN_MAIN: &[u8] = include_bytes!("../../dict/dtalk_nws_us.dic");
-static BUILTIN_USER: &[u8] = include_bytes!("../../dict/USER_NWS_US.DIC");
+use dectalk_rs::voices::{MAIN_DIC as BUILTIN_MAIN, USER_DIC as BUILTIN_USER};
 
 #[derive(Clone, Copy, PartialEq)]
 enum Format {
@@ -61,6 +62,9 @@ fn usage() -> ExitCode {
 }
 
 fn main() -> ExitCode {
+    if let Some(code) = dectalk_rs::ttsvoice::dispatch() {
+        return ExitCode::from(code as u8);
+    }
     let mut out = PathBuf::from("dectalk.wav");
     let mut main_dic: Option<PathBuf> = env::var_os("DECTALK_DIC").map(PathBuf::from);
     let mut user_dic: Option<PathBuf> = None;

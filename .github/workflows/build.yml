@@ -1,5 +1,5 @@
-# Builds all 8 targets, and the DECTalk GUI's installers (Windows x64, Linux
-# amd64 and arm64, macOS universal), on every push and pull request; every
+# Builds all 8 targets, and the DECTalk GUI's installers (Windows x64 and x86,
+# Linux amd64 and arm64, macOS universal), on every push and pull request; every
 # push to main is also signed, notarized and released as vYYYY.MM.DD. The
 # steps are in wagwan-piffting-blud/ttsbuild, which this repo carries as its
 # ttsbuild submodule; that repo's engine.yml lists the secrets it needs.
@@ -25,6 +25,7 @@ jobs:
             check: true
             mac_check: true
             gui_dir: gui
+            gui_x86: true
             # Keeps the GUI's ~225 dependency crates between runs on Windows
             # and macOS, where macOS compiles each twice for the universal app.
             sccache: true

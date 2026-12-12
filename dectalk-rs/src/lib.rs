@@ -3,6 +3,8 @@ pub mod lts;
 pub mod ph;
 pub mod tables;
 pub mod tts;
+pub mod ttsvoice;
 pub mod ulaw;
+pub mod voices;
 pub mod vtm;
 pub mod wav;

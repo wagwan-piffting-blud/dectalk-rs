@@ -1,7 +1,7 @@
 # DECTalk for Linux: .deb and .AppImage, built in Ubuntu 22.04 so the result
 # runs on glibc 2.35 and newer (Ubuntu 22.04+, Debian 12+, Raspberry Pi OS
 # bookworm+). The context is the repo root; Dockerfile.dockerignore sends only
-# dectalk-rs and gui.
+# dectalk-rs, gui and ttsbuild/ttsvoice/speechd.
 #
 # build_targets.ps1 runs it; by hand, from the repo root:
 #     docker build --platform linux/amd64 -f gui/linux/Dockerfile \
@@ -38,17 +38,21 @@ FROM base AS build
 ARG TAURI_FLAGS=""
 COPY dectalk-rs dectalk-rs
 COPY gui gui
+COPY ttsbuild/ttsvoice/speechd ttsbuild/ttsvoice/speechd
 # Speak plays through WebKit's <audio>, which is GStreamer; the AppImage
 # carries the plugins above (bundleMediaFramework in tauri.conf.json), or
 # WebKit finds no autoaudiosink and its web process crashes. The gstreamer
 # linuxdeploy plugin needs patchelf.
 # linuxdeploy is itself an AppImage, and a container has no FUSE to mount it;
 # its strip is too old for current toolchains' sections, hence NO_STRIP.
+# The target cache has an id of its own: without one, BuildKit keys a cache
+# mount by its path, and every engine's GUI build on one host would share
+# /target, bundle folder and all.
 ENV APPIMAGE_EXTRACT_AND_RUN=1 \
     NO_STRIP=true \
     CARGO_TARGET_DIR=/target
 RUN --mount=type=cache,target=/root/.cargo/registry \
-    --mount=type=cache,target=/target \
+    --mount=type=cache,id=dectalk-gui-target,target=/target \
     cd gui \
     && rm -rf /target/release/bundle \
     && cargo tauri build --bundles deb,appimage $TAURI_FLAGS \

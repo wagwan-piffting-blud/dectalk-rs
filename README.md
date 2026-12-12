@@ -54,12 +54,30 @@ Before speaking it warns about any command or phoneme bracket the engine would n
 
 | Platform | Installers |
 |---|---|
-| Windows 10/11 x64 | NSIS setup `.exe`, `.msi` |
+| Windows 10/11 x64 | NSIS setup `.exe`, `.msi`, portable `.exe` |
+| Windows 10/11 32-bit | NSIS setup `.exe`, `.msi`, portable `.exe` |
 | macOS 11+ (universal) | `.dmg`, signed and notarized |
 | Linux x64, glibc 2.35+ (Ubuntu 22.04+, Debian 12+) | `.deb`, `.AppImage` |
 | Linux arm64 (Raspberry Pi 4/5, 64-bit OS) | `.deb`, `.AppImage` |
 
 Every render runs in a child process (the app's own executable started with `--render`), so an engine failure cannot take the window, or the text in it, down with it. `gui/build_targets.ps1` builds the installers, each where its webview lives (see its header); CI builds them on every push through ttsbuild.
+
+## System voices
+
+`dectalk` and the GUI's executable both answer `--ttsvoice voices|speak|serve`, the protocol ttsbuild's system speech front ends drive (`ttsbuild/ttsvoice/PROTOCOL.md`: SAPI 5 on Windows, macOS, speech-dispatcher). They list the nine voices, `paul` (the default), `betty`, `harry`, `frank`, `dennis`, `kit`, `ursula`, `rita` and `wendy`, all en-US at 11025 Hz, and render every request in a fresh engine with the built-in dictionaries: a request gives the same samples every time, and Paul at the defaults gives what `dectalk` writes for the same text.
+
+```sh
+echo "Hello there." | dectalk --ttsvoice speak --voice harry --rate 3 --wav > hello.wav
+```
+
+The Windows installers (setup `.exe` and `.msi`, per machine) register the voices as SAPI 5 voices for 64-bit and 32-bit programs, and the `.deb` registers them with speech-dispatcher as its `dectalk-generic` module; uninstalling takes them out again. The macOS app (release builds, which are notarized) carries a speech extension that makes them macOS system voices. For the AppImage or the CLI, register them for your user with `ttsvoice-speechd.py` (in `ttsbuild/ttsvoice/speechd/`, and in the `.deb` at `/usr/lib/DECTalk/`):
+
+```sh
+python3 ttsvoice-speechd.py install --user ~/Applications/DECTalk_1.0.0_amd64.AppImage
+python3 ttsvoice-speechd.py install --user ~/bin/dectalk-linux-amd64
+```
+
+**Inline commands are honored.** Text sent to a system voice may carry `[:np]`, `[:rate 300]`, `[:dv ap 150]`, `[:phoneme on]` and every other command, as in the CLI. The request's voice, rate (180 wpm times 3^(rate/10), within 75 to 600) and pitch (the voice's `[:dv ap]` times 2^(pitch/20)) go in front of the text as commands, so a command in the text overrides them for the rest of that text. Volume scales the samples. Characters outside Latin-1 are sent as spaces, typographic quotes, dashes and ellipses as their ASCII forms.
 
 ## Platforms
 
@@ -131,6 +149,8 @@ Text is Latin-1 bytes, exactly as the original took it.
 ```text
 dectalk-rs/src/bin/dectalk.rs   THE BINARY: text in, WAV out
 dectalk-rs/src/tts.rs           the pipeline: CMD -> LTS (own thread) -> PH -> VTM
+dectalk-rs/src/voices.rs        the dictionaries, voices and controls the CLI and GUI share
+dectalk-rs/src/ttsvoice.rs      --ttsvoice, the system speech protocol
 dectalk-rs/src/cmd/             command parser, text normalization, all [:command] handlers
 dectalk-rs/src/lts/             letter-to-sound, dictionary lookup, spelling
 dectalk-rs/src/ph/              allophones, duration, intonation, F0, speaker definitions

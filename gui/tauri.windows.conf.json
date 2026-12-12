@@ -1,0 +1,17 @@
+{
+    "bundle": {
+        "resources": {
+            "target/ttsvoice-sapi/*": "sapi/"
+        },
+        "windows": {
+            "nsis": {
+                "installMode": "perMachine",
+                "installerHooks": "../ttsbuild/ttsvoice/sapi/installer/hooks.nsh"
+            },
+            "wix": {
+                "fragmentPaths": ["../ttsbuild/ttsvoice/sapi/installer/sapi.wxs"],
+                "componentGroupRefs": ["TtsvoiceSapi"]
+            }
+        }
+    }
+}

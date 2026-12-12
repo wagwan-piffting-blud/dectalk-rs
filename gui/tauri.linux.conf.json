@@ -1,0 +1,14 @@
+{
+    "bundle": {
+        "linux": {
+            "deb": {
+                "recommends": ["python3"],
+                "files": {
+                    "/usr/lib/DECTalk/ttsvoice-speechd.py": "../ttsbuild/ttsvoice/speechd/ttsvoice-speechd.py"
+                },
+                "postInstallScript": "../ttsbuild/ttsvoice/speechd/deb/postinst",
+                "preRemoveScript": "../ttsbuild/ttsvoice/speechd/deb/prerm"
+            }
+        }
+    }
+}
