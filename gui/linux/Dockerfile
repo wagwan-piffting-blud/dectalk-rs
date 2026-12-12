@@ -23,9 +23,15 @@ WORKDIR /src
 FROM base AS build
 # --build-arg TAURI_FLAGS=--verbose shows linuxdeploy's own output on failure
 ARG TAURI_FLAGS=""
+# The release version CI hands the build (ttsbuild/calver/SPEC.md); unset
+# outside a release run.
+ARG TTSBUILD_VERSION
+ARG TTSBUILD_REPO
+ARG TTSBUILD_TAURI_CONFIG
 COPY dectalk-rs dectalk-rs
 COPY gui gui
 COPY ttsbuild/ttsvoice/speechd ttsbuild/ttsvoice/speechd
+COPY ttsbuild/calver ttsbuild/calver
 # Speak plays through WebKit's <audio>, which is GStreamer; the AppImage
 # carries the plugins above (bundleMediaFramework in tauri.conf.json), or
 # WebKit finds no autoaudiosink and its web process crashes. The gstreamer
@@ -52,9 +58,12 @@ RUN --mount=type=cache,target=/root/.cargo/registry \
             echo "sccache did not start; compiling without it"; \
         fi; \
     fi \
+    && if [ -n "$TTSBUILD_TAURI_CONFIG" ]; then \
+        printf '%s' "$TTSBUILD_TAURI_CONFIG" > /tmp/ttsbuild-tauri.json && set -- --config /tmp/ttsbuild-tauri.json; \
+    fi \
     && cd gui \
     && rm -rf /target/release/bundle \
-    && cargo tauri build --bundles deb,appimage $TAURI_FLAGS \
+    && cargo tauri build --bundles deb,appimage $TAURI_FLAGS "$@" \
     && n=$(/target/release/dectalk-gui --render 11025 < tools/check.txt | wc -c) \
     && echo "the renderer made $n bytes" && test "$n" -gt 10000 \
     && mkdir /out \

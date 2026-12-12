@@ -30,13 +30,27 @@
         "bundleMediaFramework": true
       },
       "deb": {
-        "depends": ["gstreamer1.0-plugins-base", "gstreamer1.0-plugins-good"]
+        "depends": [
+          "gstreamer1.0-plugins-base",
+          "gstreamer1.0-plugins-good"
+        ]
       }
     },
     "macOS": {
       "minimumSystemVersion": "11.0",
       "signingIdentity": "303D624AEF460613E64D9F807DBB15B7939369B9",
       "hardenedRuntime": true
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDFERjdDOENFNjdENjdEMkQKUldRdGZkWm56c2ozSFRoNk5xZTRQTmVMSktmUlFrd2xnQ3BtVDBOYktLZE0zNGR3eEdLbktQcWsK",
+      "endpoints": [
+        "https://github.com/wagwan-piffting-blud/dectalk-rs/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
     }
   }
 }

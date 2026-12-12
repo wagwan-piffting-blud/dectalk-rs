@@ -18,6 +18,19 @@ const SAMPLE_RATE: u32 = 11025;
 /// The most text one `serve` request may carry.
 const MAX_TEXT: usize = 16 << 20;
 
+static VERSION: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
+
+/// The release the executable is (ttsbuild/calver), reported by `voices`;
+/// set at start, as a library reading it at compile time would compile again
+/// on every release.
+pub fn set_version(v: &'static str) {
+    let _ = VERSION.set(v);
+}
+
+fn version() -> &'static str {
+    VERSION.get().copied().unwrap_or("dev")
+}
+
 /// `Some(exit code)` when this process was started as `<exe> --ttsvoice ...`.
 pub fn dispatch() -> Option<i32> {
     let mut args = std::env::args_os().skip(1);
@@ -192,7 +205,7 @@ fn voices_cmd(args: &[String]) -> i32 {
         .collect();
     let doc = format!(
         "{{\"protocol\":1,\"engine\":\"dectalk\",\"product\":\"DECTalk\",\"version\":\"{}\",\"vendor\":\"wagwan-piffting-blud\",\"voices\":[{}]}}\n",
-        env!("CARGO_PKG_VERSION"),
+        version(),
         list.join(",")
     );
     let mut out = io::stdout().lock();

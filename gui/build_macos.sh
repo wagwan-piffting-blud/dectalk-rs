@@ -50,7 +50,8 @@ fi
 unset APPLE_API_KEY APPLE_API_ISSUER APPLE_API_KEY_PATH
 bundle="$CARGO_TARGET_DIR/universal-apple-darwin/release/bundle"
 rm -rf "$bundle"
-cargo tauri build --target universal-apple-darwin --bundles app
+# CI's release version, as installers need it (ttsbuild/calver/SPEC.md)
+cargo tauri build --target universal-apple-darwin --bundles app ${TTSBUILD_TAURI_CONFIG:+--config "$TTSBUILD_TAURI_CONFIG"}
 
 # The extension runs a copy of the app's own binary as its engine; the
 # voices are built in, so it reads no folders.

@@ -9,8 +9,16 @@
 //!
 //! Started with `--ttsvoice`, it is a system voice's helper
 //! (dectalk_rs::ttsvoice) and opens no window.
+//!
+//! Updates come through Tauri's updater, with the button and dialog
+//! ttsbuild/calver/gui_update.rs adds to the page.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+#[path = "../../ttsbuild/calver/calver.rs"]
+mod calver;
+#[path = "../../ttsbuild/calver/gui_update.rs"]
+mod gui_update;
 
 use std::io::{Read, Write};
 use std::process::{Command, Stdio};
@@ -261,6 +269,7 @@ fn render_child(rate: &str) -> i32 {
 }
 
 fn main() {
+    dectalk_rs::ttsvoice::set_version(calver::VERSION);
     if let Some(code) = dectalk_rs::ttsvoice::dispatch() {
         std::process::exit(code);
     }
@@ -271,11 +280,13 @@ fn main() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             app.manage(Arc::new(App { info: build_info(), last: Mutex::new(Notes::default()) }));
 
             #[allow(unused_mut)]
             let mut window = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())
+                .initialization_script(gui_update::SCRIPT)
                 .title("DECTalk")
                 .inner_size(780.0, 700.0)
                 .min_inner_size(600.0, 540.0);
@@ -293,7 +304,14 @@ fn main() {
             window.build()?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![info, speak, save, notes])
+        .invoke_handler(tauri::generate_handler![
+            info,
+            speak,
+            save,
+            notes,
+            gui_update::update_info,
+            gui_update::update_check
+        ])
         .run(tauri::generate_context!())
         .expect("error while running DECTalk");
 }

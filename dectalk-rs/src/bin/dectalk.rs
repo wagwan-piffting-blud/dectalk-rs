@@ -20,9 +20,16 @@
 //!
 //! `dectalk --ttsvoice voices|speak|serve` is ttsbuild's system speech protocol
 //! (dectalk_rs::ttsvoice), which always uses the built-in dictionaries.
+//!
+//! `dectalk --version` prints the release; `--check-update` looks for a newer one and `--update`
+//! installs it in place of this binary (ttsbuild/calver).
 
 #[path = "../../../ttsbuild/ttsvoice/cli.rs"]
 mod cli;
+#[path = "../../../ttsbuild/calver/calver.rs"]
+mod calver;
+#[path = "../../../ttsbuild/calver/update.rs"]
+mod update;
 
 use std::borrow::Cow;
 use std::env;
@@ -85,6 +92,10 @@ fn number(flag: &str, v: Option<String>, lo: f64, hi: f64) -> Result<f64, String
 }
 
 fn main() -> ExitCode {
+    if let Some(code) = update::handle("dectalk") {
+        return ExitCode::from(code as u8);
+    }
+    dectalk_rs::ttsvoice::set_version(calver::VERSION);
     if let Some(code) = dectalk_rs::ttsvoice::dispatch() {
         return ExitCode::from(code as u8);
     }
