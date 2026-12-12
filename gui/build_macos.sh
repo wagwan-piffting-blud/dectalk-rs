@@ -46,7 +46,7 @@ if [ -n "${NO_SIGN:-}" ]; then
 fi
 
 # No APPLE_API_* for tauri: it would notarize the app before the extension
-# goes in, which breaks the seal; the app is notarized below instead.
+# goes in, which breaks the seal; the .dmg is notarized below instead.
 unset APPLE_API_KEY APPLE_API_ISSUER APPLE_API_KEY_PATH
 bundle="$CARGO_TARGET_DIR/universal-apple-darwin/release/bundle"
 rm -rf "$bundle"
@@ -61,15 +61,6 @@ bash "$here/../ttsbuild/ttsvoice/macos/build_appex.sh" --app "$app" \
     --bundle-id io.github.wagwan-piffting-blud.dectalk --product DECTalk \
     --sign "$sign" --resign-app
 codesign --verify --deep --strict --verbose=2 "$app"
-
-if [ -n "$NOTARY_ISSUER" ]; then
-    zip="$bundle/DECTalk-notarize.zip"
-    ditto -c -k --keepParent "$app" "$zip"
-    xcrun notarytool submit "$zip" --wait \
-        --key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER"
-    xcrun stapler staple "$app"
-    rm -f "$zip"
-fi
 if [ -z "${NO_SIGN:-}" ]; then
     codesign -dvv "$app" 2>&1 | grep -E "Authority=Developer ID Application|Timestamp"
 fi
@@ -106,19 +97,30 @@ for try in 1 2 3 4 5; do
 done
 rm -rf "$stage"
 
+mkdir -p "$dist"
 if [ -n "$NOTARY_ISSUER" ]; then
-    # the app inside is stapled already; this staples the image too, so it
-    # opens offline on first launch
+    # One submission: Apple notarizes only the outermost container, and the
+    # image's ticket covers the app inside it. Opening the stapled image
+    # registers that ticket, so the app dragged out of it passes offline.
     codesign --force --timestamp --sign "$SIGN_ID" "$dmg"
     xcrun notarytool submit "$dmg" --wait \
         --key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER"
     xcrun stapler staple "$dmg"
     spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"
+    # The app beside the image has the same cdhash, so its ticket exists
+    # too; stapled, it becomes the updater's archive. A ticket can lag the
+    # verdict by a few seconds.
+    for try in 1 2 3 4 5; do
+        xcrun stapler staple "$app" && break
+        [ "$try" -lt 5 ] || exit 1
+        sleep 15
+    done
+    spctl --assess --type execute --verbose=2 "$app"
+    COPYFILE_DISABLE=1 tar -czf "$dist/$(basename "$dmg" .dmg).app.tar.gz" -C "$(dirname "$app")" "$(basename "$app")"
     state=notarized
 else
     state="not notarized"
 fi
 
-mkdir -p "$dist"
 cp "$dmg" "$dist/"
 echo "$dist/$(basename "$dmg"): $state"
