@@ -11,25 +11,12 @@
 # the Pi 5 or CI's ubuntu-24.04-arm for arm64): under qemu, compiling Tauri
 # takes a long time.
 
-FROM ubuntu:22.04 AS base
-
-ENV DEBIAN_FRONTEND=noninteractive
-RUN apt-get update && apt-get install -y --no-install-recommends \
-        build-essential ca-certificates curl wget file pkg-config \
-        libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev \
-        xdg-utils \
-        gstreamer1.0-plugins-base gstreamer1.0-plugins-good patchelf \
-    && rm -rf /var/lib/apt/lists/*
-
-RUN curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
-ENV PATH=/root/.cargo/bin:$PATH
-# Tauri's own build, not `cargo install`: compiling it took CI ~10 minutes a
-# run. It needs glibc 2.35 at most. Keep in step with TAURI_CLI_VERSION in
-# ttsbuild's engine.yml.
-ARG TAURI_CLI_VERSION=2.13.0
-RUN curl -fsSL "https://github.com/tauri-apps/tauri/releases/download/tauri-cli-v${TAURI_CLI_VERSION}/cargo-tauri-$(uname -m)-unknown-linux-gnu.tgz" \
-        | tar -xz -C /root/.cargo/bin cargo-tauri \
-    && cargo tauri --version
+# ttsbuild's docker/gui-base, published by its gui-base workflow: Ubuntu 22.04
+# with Tauri's build dependencies, Rust stable, cargo-tauri and sccache. In CI,
+# build_targets.ps1 hands this build the Actions cache's credentials as the
+# secrets gha_token and gha_url, and rustc runs through sccache; without them
+# it runs as is.
+FROM ghcr.io/wagwan-piffting-blud/ttsbuild-gui-base:22.04 AS base
 
 WORKDIR /src
 
@@ -53,13 +40,26 @@ ENV APPIMAGE_EXTRACT_AND_RUN=1 \
     CARGO_TARGET_DIR=/target
 RUN --mount=type=cache,target=/root/.cargo/registry \
     --mount=type=cache,id=dectalk-gui-target,target=/target \
-    cd gui \
+    --mount=type=secret,id=gha_token \
+    --mount=type=secret,id=gha_url \
+    if [ -s /run/secrets/gha_token ]; then \
+        export ACTIONS_RUNTIME_TOKEN="$(cat /run/secrets/gha_token)" \
+               ACTIONS_RESULTS_URL="$(cat /run/secrets/gha_url)" \
+               ACTIONS_CACHE_SERVICE_V2=on SCCACHE_GHA_ENABLED=true; \
+        if sccache --start-server; then \
+            export RUSTC_WRAPPER=sccache; \
+        else \
+            echo "sccache did not start; compiling without it"; \
+        fi; \
+    fi \
+    && cd gui \
     && rm -rf /target/release/bundle \
     && cargo tauri build --bundles deb,appimage $TAURI_FLAGS \
     && n=$(/target/release/dectalk-gui --render 11025 < tools/check.txt | wc -c) \
     && echo "the renderer made $n bytes" && test "$n" -gt 10000 \
     && mkdir /out \
-    && cp /target/release/bundle/deb/*.deb /target/release/bundle/appimage/*.AppImage /out/
+    && cp /target/release/bundle/deb/*.deb /target/release/bundle/appimage/*.AppImage /out/ \
+    && { [ -z "$RUSTC_WRAPPER" ] || sccache --show-stats; }
 
 FROM scratch
 COPY --from=build /out/ /

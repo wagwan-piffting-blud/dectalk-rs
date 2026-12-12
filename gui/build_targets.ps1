@@ -76,8 +76,12 @@ function Build-Linux($arch, $dockerHost) {
     $tmp = Join-Path ([System.IO.Path]::GetTempPath()) "dectalk-gui-$arch-$([guid]::NewGuid().ToString('N'))"
     $argv = @()
     if ($dockerHost) { $argv += @("-H", "ssh://$dockerHost") }
-    $argv += @("build", "--platform", "linux/$arch",
-               "-f", (Join-Path $gui "linux/Dockerfile"),
+    $argv += @("build", "--platform", "linux/$arch")
+    # CI's sccache-action exports these; the Dockerfile then compiles through sccache
+    if ($env:ACTIONS_RUNTIME_TOKEN -and $env:ACTIONS_RESULTS_URL) {
+        $argv += @("--secret", "id=gha_token,env=ACTIONS_RUNTIME_TOKEN", "--secret", "id=gha_url,env=ACTIONS_RESULTS_URL")
+    }
+    $argv += @("-f", (Join-Path $gui "linux/Dockerfile"),
                "--output", "type=local,dest=$tmp", $root)
     & docker @argv
     if ($LASTEXITCODE -ne 0) { throw "docker build for linux/$arch failed" }

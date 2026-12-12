@@ -30,3 +30,12 @@ jobs:
             # and macOS, where macOS compiles each twice for the universal app.
             sccache: true
         secrets: inherit
+
+    # After a green run on main, deletes the Actions cache entries that run did
+    # not use (ttsbuild's caches.yml), keeping this repo under its 10 GB.
+    caches:
+        needs: build
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        permissions:
+            actions: write
+        uses: wagwan-piffting-blud/ttsbuild/.github/workflows/caches.yml@main
