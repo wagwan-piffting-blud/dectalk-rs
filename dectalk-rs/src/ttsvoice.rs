@@ -65,25 +65,36 @@ fn number(s: &str, lo: f64, hi: f64) -> Option<f64> {
     s.parse::<f64>().ok().filter(|v| v.is_finite()).map(|v| v.clamp(lo, hi))
 }
 
-/// The request as commands in front of the text, and only where it differs
-/// from what the engine would do anyway: at the defaults with Paul, the
-/// samples are the ones `dectalk` writes for the same text.
-fn tagged(p: &Params, text: &str) -> Vec<u8> {
-    let v = &VOICES[p.voice];
+/// The voice (an index in `VOICES`) and the protocol's rate and pitch as
+/// commands to put in front of the text, and only where they differ from what
+/// the engine would do anyway: empty for Paul at the defaults. The CLI's
+/// --voice, --rate and --pitch use it too.
+pub fn commands(voice: usize, rate: f64, pitch: f64, sample_rate: u32) -> String {
     let mut s = String::new();
-    if p.voice != 0 {
-        s.push_str(&format!("[:{}] ", v.code));
+    if voice != 0 {
+        s.push_str(&format!("[:{}] ", VOICES[voice].code));
     }
-    let wpm = ((WPM.2 as f64 * 3f64.powf(p.rate / 10.0)).round() as i32).clamp(WPM.0, WPM.1);
+    let wpm = ((WPM.2 as f64 * 3f64.powf(rate / 10.0)).round() as i32).clamp(WPM.0, WPM.1);
     if wpm != WPM.2 {
         s.push_str(&format!("[:rate {wpm}] "));
     }
-    let base = builtin_voice_params(SAMPLE_RATE, AP.0)[p.voice];
-    let ap = ((base as f64 * 2f64.powf(p.pitch / 20.0)).round() as i32).clamp(AP.1, AP.2);
+    let base = builtin_voice_params(sample_rate, AP.0)[voice];
+    let ap = ((base as f64 * 2f64.powf(pitch / 20.0)).round() as i32).clamp(AP.1, AP.2);
     if ap != base {
         s.push_str(&format!("[:dv ap {ap}] "));
     }
-    let mut bytes = s.into_bytes();
+    s
+}
+
+/// The voice named `name` (Paul, betty, ...), as an index in `VOICES`.
+pub fn voice_named(name: &str) -> Option<usize> {
+    VOICES.iter().position(|v| v.name.eq_ignore_ascii_case(name))
+}
+
+/// The request as commands in front of the text: at the defaults with Paul,
+/// the samples are the ones `dectalk` writes for the same text.
+fn tagged(p: &Params, text: &str) -> Vec<u8> {
+    let mut bytes = commands(p.voice, p.rate, p.pitch, SAMPLE_RATE).into_bytes();
     // A space, not the GUI's "?": a question mark would end the clause.
     bytes.extend(voices::latin1(text, b' '));
     bytes

@@ -23,15 +23,22 @@ Not yet ported:
 One static executable with both dictionaries compiled in. Nothing beside it, no install step.
 
 ```sh
-dectalk -o out.wav "Hello there."
+dectalk "Hello there."                          # plays it
+dectalk --voice Betty --rate 3 "Hello there." out.wav
 dectalk -o out.wav -f bulletin.txt
 echo "[:np] Hello." | dectalk -o out.wav -
 dectalk --8k -o phone.wav "Telephone quality, 8 kHz mu-law."
 ```
 
+`--voice`, `--rate`, `--pitch` and `--volume` take the same scales in every ttsbuild engine's CLI; inline commands in the text (`[:np]`, `[:rate 300]`) still work and come after them.
+
 | Option | Meaning |
 |---|---|
-| `-o FILE` | Output WAV (default `dectalk.wav`) |
+| (no output file) | Play the speech |
+| `-o FILE`, or a last word ending in `.wav` | Output WAV; `-` is standard output |
+| `--voice NAME` | Paul (default), Betty, Harry, Frank, Dennis, Kit, Ursula, Rita or Wendy |
+| `--rate R` / `--pitch P` | -10 to 10, 0 the voice's own (rate 10 is three times as fast) |
+| `--volume V` | 0 to 100 |
 | (default) | 11025 Hz, 16-bit PCM mono |
 | `--8k` | 8000 Hz, 8-bit mu-law (the original's telephone format) |
 | `--8k-pcm` | 8000 Hz, 16-bit PCM mono |
